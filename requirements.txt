@@ -1,0 +1,13 @@
+minio
+langchain
+langchain-openai
+langgraph
+grandalf
+pymilvus[milvus_lite]
+pymilvus[model]
+sentence-transformers
+pymongo
+mineru[all]
+openai-agents
+langchain-text-splitters
+python-dotenv
