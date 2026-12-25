@@ -1,6 +1,9 @@
+import json
+
 from langgraph.constants import START, END
 from langgraph.graph import StateGraph
 
+from query_process.logger import logger
 from query_process.Nodes.node_answer_output import NodeAnswerOutput
 from query_process.Nodes.node_item_name_confirm import NodeItemNameConfirm
 from query_process.Nodes.node_rerank import NodeRerank
@@ -95,8 +98,14 @@ if __name__ == "__main__":
     workflow = QueryGraph()
     # 构造state状态，输入数据
     state = {
+        "session_id": "002",
         "original_query": "HAK 180 烫金机是什么？"
     }
     # 运行工作流-1-非流式
     result = workflow.run(state)
-    print(result)
+    # print(result)
+    logger.info(json.dumps(result, indent=4, ensure_ascii=False, default=str))
+
+    # 运行工作流-2-流式
+    # for chunk in workflow.run(state, stream=True):
+    #     print(chunk)

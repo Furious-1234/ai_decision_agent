@@ -40,11 +40,11 @@ class NodeBase(ABC):
         """
         try:
             # 1. 打印节点开始日志，便于观察流水线执行进度
-            logger.info(f"--- {self.name} 开始啦 ---")
+            logger.info(f"--- {self.name} 开始执行 ---")
             # 2. 调用子类实现的核心逻辑处理状态
             result = self.process(state)
             # 3. 打印节点完成日志，表示该节点已顺利执行完毕
-            logger.info(f"--- {self.name} 完成啦 ---")
+            logger.info(f"--- {self.name} 执行完成 ---")
             return result
         except Exception as e:
             # 4. 捕获异常并记录错误日志，随后原样抛出，交由上层处理

@@ -11,3 +11,4 @@ mineru[all]
 openai-agents
 langchain-text-splitters
 python-dotenv
+dashscope
