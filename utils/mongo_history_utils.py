@@ -8,7 +8,7 @@ from typing import List, Dict, Any, Optional
 from datetime import datetime
 # 导入pymongo核心模块：MongoDB原生Python驱动，实现数据库连接和操作
 # ASCENDING：表示升序排序，用于MongoDB索引和查询排序
-from pymongo import MongoClient, ASCENDING
+from pymongo import MongoClient, ASCENDING, DESCENDING
 # 导入bson的ObjectId：MongoDB默认的主键类型，用于唯一标识文档
 from bson import ObjectId
 # 导入dotenv模块：用于从.env文件加载环境变量，避免硬编码敏感配置（如MongoDB连接地址）
@@ -50,7 +50,7 @@ class HistoryMongoTool:
             raise
 # 定义全局变量：存储HistoryMongoTool的单例实例
 # 目的：将数据库连接的初始化提前到模块加载阶段，避免第一次调用接口时才建立连接（提升首次响应速度）
-_history_mongo_tool = HistoryMongoTool()
+_history_mongo_tool = None
 def get_history_mongo_tool() -> HistoryMongoTool:
     """
     获取HistoryMongoTool的单例实例（懒加载模式）
@@ -91,7 +91,8 @@ def save_chat_message(
         rewritten_query: str = "",
         item_names: List[str] = None,
         image_urls: List[str] = None,
-        message_id: str = None
+        message_id: str = None,
+        sources: List[Dict[str, Any]] = None
 ) -> str:
     """
     写入/更新单条会话记录到MongoDB
@@ -115,6 +116,7 @@ def save_chat_message(
         "rewritten_query": rewritten_query or "",  # 问题优化后的改写，空值处理为空字符串
         "item_names": item_names,  # 关联商品名称列表
         "image_urls": image_urls,  # 关联图片URL列表
+        "sources": sources or [],
         "ts": ts  # 时间戳，排序和时间筛选维度
     }
     # 获取全局的HistoryMongoTool实例，使用单例模式
@@ -124,7 +126,7 @@ def save_chat_message(
         # 有message_id：执行更新操作（根据主键更新）
         result = mongo_tool.chat_message.update_one(
             {"_id": ObjectId(message_id)},  # 更新条件：主键匹配（需将字符串转为ObjectId类型）
-            {"$set": document}  # 更新操作：$set表示只更新指定字段，保留其他字段
+            {"$set": {key: value for key, value in document.items() if key != "ts"}}
         )
         # 更新操作返回传入的message_id作为标识
         return message_id
@@ -179,16 +181,63 @@ def get_recent_messages(session_id: str, limit: int = 10) -> List[Dict[str, Any]
         # find(query)：获取符合条件的游标（惰性加载，不立即查询）
         # sort("ts", ASCENDING)：按ts字段升序（从旧到新），适配LLM上下文顺序
         # limit(limit)：限制返回的最大条数
-        cursor = mongo_tool.chat_message.find(query).sort("ts", ASCENDING).limit(limit)
+        cursor = mongo_tool.chat_message.find(query).sort("ts", DESCENDING).limit(limit)
         # 将游标转为列表，触发实际数据库查询，获取所有符合条件的文档
         messages = list(cursor)
         # 返回查询结果列表
+        messages.reverse()
+        for message in messages:
+            message.setdefault("sources", [])
         return messages
     except Exception as e:
         # 捕获查询异常，记录错误日志
         logging.error(f"Error getting recent messages: {e}")
         # 异常时返回空列表，避免上层处理None报错
         return []
+
+
+def get_session_messages(session_id: str) -> List[Dict[str, Any]]:
+    """按时间升序返回会话消息，并兼容没有 sources 的旧文档。"""
+    mongo_tool = get_history_mongo_tool()
+    messages = list(
+        mongo_tool.chat_message.find({"session_id": session_id}).sort("ts", ASCENDING)
+    )
+    for message in messages:
+        message["id"] = str(message.pop("_id", ""))
+        message.setdefault("sources", [])
+    return messages
+
+
+def list_chat_sessions() -> List[Dict[str, Any]]:
+    """从消息集合汇总会话列表，标题取最早一条用户消息。"""
+    mongo_tool = get_history_mongo_tool()
+    sessions: Dict[str, Dict[str, Any]] = {}
+    for message in mongo_tool.chat_message.find({}).sort("ts", ASCENDING):
+        session_id = message.get("session_id")
+        if not session_id:
+            continue
+        ts = message.get("ts")
+        item = sessions.setdefault(
+            session_id,
+            {
+                "session_id": session_id,
+                "title": "新对话",
+                "message_count": 0,
+                "created_at": ts,
+                "updated_at": ts,
+                "_has_user_title": False,
+            },
+        )
+        item["message_count"] += 1
+        if ts is not None:
+            item["updated_at"] = ts
+        if message.get("role") == "user" and not item["_has_user_title"]:
+            item["title"] = str(message.get("text") or "新对话")[:30]
+            item["_has_user_title"] = True
+    result = list(sessions.values())
+    for item in result:
+        item.pop("_has_user_title", None)
+    return sorted(result, key=lambda item: item.get("updated_at") or 0, reverse=True)
 # 主程序入口：仅当直接运行该脚本时执行，用于简单的功能测试
 # if __name__ == "__main__":
 #     # 简单测试代码：验证数据库的写入和查询功能是否正常

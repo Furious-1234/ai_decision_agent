@@ -12,3 +12,6 @@ openai-agents
 langchain-text-splitters
 python-dotenv
 dashscope
+fastapi
+uvicorn[standard]
+python-multipart

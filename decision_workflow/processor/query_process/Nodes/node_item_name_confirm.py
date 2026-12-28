@@ -225,7 +225,6 @@ class NodeItemNameConfirm(NodeBase):
                 text=state.get("answer", ""),
                 rewritten_query=rewritten_query,
                 item_names=state.get("item_names", []),
-                message_id=message_id
             )
 
         # 更新本次会话

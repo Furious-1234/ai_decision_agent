@@ -29,6 +29,7 @@ class QueryGraphState(TypedDict):
     # ============ 五、生成阶段数据 ============
     prompt: str  # 由上下文 + 用户问题组装好的最终 Prompt
     answer: str  # 大模型基于 Prompt 生成的最终答案
+    sources: list  # 最终答案引用的资料列表，供 API 和前端展示
     # ============ 六、辅助信息 ============
     item_names: List[str]  # 从用户问题中抽取出的商品名称列表（用于召回/过滤）
     rewritten_query: str  # 经过查询改写（如指代消解、扩展）后的问题

@@ -92,6 +92,16 @@ class QueryGraph:
         else:
             return self._compiled_graph.invoke(state)  # 非流式运行图
 
+    def stream_events(self, state: QueryGraphState):
+        """为 API 返回节点更新与自定义答案增量事件。"""
+        if not self._compiled_graph:
+            self.compile()
+        stream_state = {**state, "is_stream": True}
+        return self._compiled_graph.stream(
+            stream_state,
+            stream_mode=["updates", "custom"],
+        )
+
 
 if __name__ == "__main__":
     # 创建工作流图对象

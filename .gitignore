@@ -1,6 +1,10 @@
 # 字节码与缓存
 __pycache__/
+node_modules/
+web/dist/
+data/uploads/
 *.py[cod]
+*.tsbuildinfo
 *$py.class
 *.so
 
@@ -61,3 +65,7 @@ Thumbs.db
 Desktop.ini
 
 docs
+!docs/
+docs/*
+!docs/WEB_DEV.md
+node_modules
